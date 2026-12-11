@@ -125,6 +125,20 @@ li{margin:4px 0}li::marker{color:var(--red)}
 footer{color:var(--dim);font-size:12.5px;margin-top:48px;border-top:1px solid var(--line);
  padding-top:20px;line-height:1.78}
 #vres:empty{display:none}.empty{border:1.5px dashed var(--line);border-radius:18px;padding:30px;text-align:center;font-weight:800}
+/* ---- big, unmissable CHECKING state: old result is gone, this is all there is ---- */
+.checking{margin-top:14px;padding:30px 26px;text-align:center;border:2px solid var(--y);border-radius:20px;
+ background:rgba(8,12,24,.94);box-shadow:0 22px 55px rgba(0,0,0,.45)}
+.checking .spin{width:56px;height:56px;margin:2px auto 16px;border-radius:50%;
+ border:6px solid var(--line);border-top-color:var(--y);animation:spin .8s linear infinite}
+@keyframes spin{to{transform:rotate(360deg)}}
+.checking h3{margin:0;font-size:clamp(26px,4.5vw,36px);font-weight:900;letter-spacing:.06em}
+.checking code{display:block;margin:14px auto 0;max-width:640px;word-break:break-all;
+ font:700 15px/1.7 ui-monospace,monospace;color:var(--y)}
+.checking .still{margin:12px 0 0;color:var(--mut);font-weight:700}
+.vres-in{animation:vresin .35s ease}
+@keyframes vresin{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:none}}
+#vbtn:disabled{opacity:.55;cursor:wait}
+@media (prefers-reduced-motion:reduce){.checking .spin,.vres-in{animation:none}}
 @media(max-width:900px){.stats{grid-template-columns:repeat(3,1fr)}
  .stat{border-bottom:1px solid var(--line)}.stat:nth-child(5){grid-column:span 2}}
 @media(max-width:680px){.wrap{padding:0 14px 56px}.pill{display:none}.hero{padding-top:42px}
@@ -236,23 +250,58 @@ function render(){
  $('#list').innerHTML=fs.length?fs.map(card).join(''):'<div class="empty">Nothing in this slice of the latest scan.</div>';
  document.querySelectorAll('#filters button').forEach(b=>b.classList.toggle('on',b.dataset.f===filter));
 }
+let verifySeq=0; // only the newest check may paint; an older fetch can never overwrite a newer mint
+function showChecking(m,seq){
+ $('#vres').innerHTML=`<div class="checking vres-in"><div class="spin" aria-hidden="true"></div>
+ <h3>CHECKING MINT…</h3><code>${esc(m)}</code>
+ <p class="still" id="still-${seq}" hidden>Still checking CoinGecko…</p></div>`;
+}
 async function verify(m){
- $('#mint').value=m; $('#vres').innerHTML='<p class="hint" style="margin-top:12px">Checking registry, watchlist and scan…</p>';
- const r=await (await fetch('/api/verify?mint='+encodeURIComponent(m))).json();
- $('#vres').innerHTML=`<div class="card ${r.verdict}" style="margin-top:14px">
+ m=String(m||'').trim();
+ const seq=++verifySeq, btn=$('#vbtn');
+ $('#mint').value=m;
+ $('#vres').innerHTML=''; // old result gone the instant a new check starts
+ showChecking(m,seq);
+ btn.disabled=true; btn.textContent='Checking…';
+ const slow=setTimeout(()=>{ if(seq===verifySeq){const s=$('#still-'+seq); if(s) s.hidden=false;} },3000);
+ let r;
+ try {
+   const res=await fetch('/api/verify?mint='+encodeURIComponent(m));
+   r=await res.json();
+ } catch(e) { r={ verdict:'UNKNOWN', mint:m, reasons:[], error:'Verify request failed: '+String(e.message||e)+'. Nothing was shown from an earlier check — try again.' }; }
+ clearTimeout(slow);
+ if(seq!==verifySeq) return; // user already moved on to another mint
+ btn.disabled=false; btn.textContent='Verify';
+ const scanNote=r.scan_ready
+   ? `Scan ${esc(r.scan_generated_at||'')}`
+   : 'Live lookup — the first full scan is still running, and this verdict does not wait for it.';
+ $('#vres').innerHTML=`<div class="card vres-in ${r.verdict}" style="margin-top:14px">
+ <div class="src" style="margin-bottom:6px">Result for <code>${esc(r.mint||m)}</code></div>
  <span class="badge b-${r.verdict}">${r.verdict}</span> <b>${esc(r.name||r.brand||'')}</b> ${r.symbol?'('+esc(r.symbol)+')':''}
  ${r.brand&&r.verdict!=='CANONICAL'?`— impersonating <b>${esc(r.brand)}</b>`:''}
  ${r.doppelmint_score?`· DoppelMint score <b>${r.doppelmint_score}/100</b>`:''}
+ ${r.error?`<p><b>Verify failed:</b> ${esc(r.error)}</p>`:''}
  <ul>${(r.reasons||[]).map(x=>`<li>${esc(x)}</li>`).join('')}</ul>
  ${r.canonical_mint?`<div class="mint"><span>✓ The real ${esc(r.brand)} mint</span><code onclick="navigator.clipboard.writeText('${r.canonical_mint}')">${r.canonical_mint}</code></div>`:''}
- <div class="src" style="margin-top:8px">${esc(r.data||'')} Scan ${esc(r.scan_generated_at||'')}</div></div>`;
+ <div class="src" style="margin-top:8px">${esc(r.data||'')} · ${scanNote}</div></div>`;
  $('#vres').scrollIntoView({behavior:'smooth',block:'nearest'});
 }
+// Verify is wired immediately — it must work while the first scan is still
+// running, not only after the scan lands. Typing a new mint clears any old
+// result at once, so a stale verdict can never be mistaken for the new one.
+$('#vbtn').onclick=()=>verify($('#mint').value.trim());
+$('#mint').addEventListener('input',()=>{ verifySeq++; $('#vres').innerHTML=''; });
+$('#mint').addEventListener('keydown',e=>{if(e.key==='Enter')verify($('#mint').value.trim())});
 (async()=>{
- R=await (await fetch('/api/scan')).json().catch(()=>({error:'Server unreachable.'}));
- if(!R.findings){$('#meta').textContent=R.error||'No scan yet.';
-  $('#stats').innerHTML='<div class="stat"><b class="amb">…</b><span>hunting impostors on live CoinGecko data</span></div>';
-  setTimeout(()=>location.reload(),15000);return;}
+ async function loadScan(){
+  R=await (await fetch('/api/scan')).json().catch(()=>({error:'Server unreachable.'}));
+  if(!R.findings){ // scan still running: show its status separately and poll
+   $('#meta').textContent=(R.error||'First live scan is running — the feed below fills in when it lands. Verify above already works; it does not wait for the scan.');
+   $('#stats').innerHTML='<div class="stat"><b class="amb">…</b><span>hunting impostors on live CoinGecko data</span></div>';
+   setTimeout(loadScan,15000); return; }
+  renderScan();
+ }
+ async function renderScan(){
  const imp=R.findings.filter(f=>f.verdict==='IMPOSTOR'),live=R.findings.filter(f=>traders(f)>=20),
        spoof=R.findings.filter(f=>warning(f.pools[0]));
  $('#meta').textContent=`Scan generated ${R.generated_at} · mode: ${R.mode} · canonical registry ${R.registry.tokens.toLocaleString()} Solana tokens (CoinGecko list ${R.registry.list_timestamp}) · data provided by CoinGecko`;
@@ -269,14 +318,14 @@ async function verify(m){
            ['The real BONK',R.watchlist.find(w=>w.brand==='Bonk')?.mint],
            ['A spoofed stablecoin',spoof.find(f=>f.brand==='USD Coin')?.mint]].filter(x=>x[1]);
  $('#examples').innerHTML=ex.map(([l,m])=>`<button class="ghost" onclick="verify('${m}')">${l}</button>`).join('');
- $('#vbtn').onclick=()=>verify($('#mint').value.trim());
- $('#mint').addEventListener('keydown',e=>{if(e.key==='Enter')verify($('#mint').value.trim())});
  render();
- const q=new URLSearchParams(location.search).get('verify'); if(q) verify(q);
  const A=await (await fetch('/api/alerts')).json().catch(()=>null);
  if(A&&!A.baseline) $('#alerts').innerHTML=`<div class="panel"><h2>Watch loop — latest cycle</h2>
   <p class="hint">${esc(A.at)} · ${A.new_pools_seen} brand-new pools swept · compared with the previous scan (${esc(A.previous_scan_at||'')}). Alerts fire only on new impostors/lookalikes or meaningful trader/volume jumps.</p>
   ${A.alerts.length?`<ul>${A.alerts.map(a=>`<li><b>${esc(a.type.replaceAll('_',' '))}</b> — “${esc(a.name)}” (${esc(a.symbol)}) impersonating <b>${esc(a.brand)}</b>, ${a.unique_traders_h24} unique traders 24h, found via ${esc((a.discovered_via||[]).join(' + '))}. <code>${esc(a.mint)}</code></li>`).join('')}</ul>`:'<p class="hint">Quiet cycle: nothing new worth waking a human for.</p>'}</div>`;
+ }
+ loadScan();
+ const q=new URLSearchParams(location.search).get('verify'); if(q) verify(q);
 })();
 </script>
 <script>

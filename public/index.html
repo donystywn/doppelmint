@@ -306,15 +306,15 @@ async function verify(m){
  const qp=new URLSearchParams(location.search),wrap=(v,m)=>((v%m)+m)%m,
   clamp=(v,a,b)=>Math.max(a,Math.min(b,v)),lerp=(a,b,k)=>a+(b-a)*k;
  /* ---- the clock: real time, opens at night, 240s a day ---- */
- const DAY=240,t0=Date.now(),speed=Math.max(.05,parseFloat(qp.get('sky-speed'))||1);
- const PHASES={night:25,sunrise:84,day:150,daytime:150,sunset:212,sore:212};
+ const DAY=80,t0=Date.now(),speed=Math.max(.05,parseFloat(qp.get('sky-speed'))||1);
+ const PHASES={night:8,sunrise:28,day:50,daytime:50,sunset:70,sore:70};
  const lockedT=qp.has('sky-time')?wrap(parseFloat(qp.get('sky-time'))||0,DAY)
    :qp.has('phase')&&PHASES[qp.get('phase')]!==undefined?PHASES[qp.get('phase')]:null;
  const lockedDay=qp.has('day')?Math.max(0,(parseInt(qp.get('day'))||1)-1):null;
  function clock(){if(lockedT!==null)return{ct:lockedT,day:lockedDay??0,locked:true};
   const s=(Date.now()-t0)/1000*speed+(lockedDay??0)*DAY;
   return{ct:wrap(s,DAY),day:Math.floor(s/DAY),locked:false}}
- function phaseOf(ct){return ct<60?'NIGHT':ct<120?'SUNRISE':ct<180?'DAYTIME':'SUNSET'}
+ function phaseOf(ct){return ct<20?'NIGHT':ct<40?'SUNRISE':ct<60?'DAYTIME':'SUNSET'}
  function skyClock(ct){ /* 23:30 -> 05:30 -> 09:00 -> 16:00 -> 23:30 */
   const seg=[[0,23.5],[60,29.5],[120,33],[180,40],[240,47.5]];
   for(let i=1;i<seg.length;i++)if(ct<=seg[i][0]){

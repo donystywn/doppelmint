@@ -1,0 +1,1 @@
+{"$schema":"https://railway.com/railway.schema.json","build":{"buildCommand":"npm install --omit=dev --no-audit --no-fund","builder":"RAILPACK"},"deploy":{"healthcheckPath":"/api/health","healthcheckTimeout":120,"restartPolicyMaxRetries":3,"restartPolicyType":"ON_FAILURE","startCommand":"npm start"}}

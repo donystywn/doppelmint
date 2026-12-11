@@ -68,7 +68,10 @@ a cache you generated yourself, and it labels that mode with timestamps. It
 never invents data. The hosted demo runs the same code server-side with the
 key in a server environment variable, fixed product queries only (never a
 generic API proxy), a private cache refreshed within 24 hours, and CoinGecko
-attribution on every screen.
+attribution on every screen. On a fresh deploy with an empty filesystem the
+server runs the first watch cycle itself in the background (`/api/health`
+reports progress) and rescans every 6 hours, so `railway.json` or
+`render.yaml` plus one `COINGECKO_API_KEY` variable is the whole deploy.
 
 
 Optional logo comparison (perceptual dHash, needs Pillow):

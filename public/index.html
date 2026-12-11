@@ -122,7 +122,10 @@ async function verify(m){
  $('#vres').scrollIntoView({behavior:'smooth',block:'nearest'});
 }
 (async()=>{
- R=await (await fetch('/api/scan')).json();
+ R=await (await fetch('/api/scan')).json().catch(()=>({error:'Server unreachable.'}));
+ if(!R.findings){$('#meta').textContent=R.error||'No scan yet.';
+  $('#stats').innerHTML='<div class="stat"><b class="amb">…</b><span>hunting impostors on live CoinGecko data</span></div>';
+  setTimeout(()=>location.reload(),15000);return;}
  const imp=R.findings.filter(f=>f.verdict==='IMPOSTOR'),live=R.findings.filter(f=>traders(f)>=20),
        spoof=R.findings.filter(f=>warning(f.pools[0]));
  $('#meta').textContent=`Scan generated ${R.generated_at} · mode: ${R.mode} · canonical registry ${R.registry.tokens.toLocaleString()} Solana tokens (CoinGecko list ${R.registry.list_timestamp}) · data provided by CoinGecko`;

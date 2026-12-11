@@ -1,0 +1,16 @@
+# Fallback host (Railway is the primary demo). Free web service, no card.
+# The key is prompted once in the Render dashboard and never stored in Git.
+services:
+  - type: web
+    name: doppelmint
+    runtime: node
+    plan: free
+    region: singapore
+    buildCommand: npm install --omit=dev --no-audit --no-fund
+    startCommand: npm start
+    healthCheckPath: /api/health
+    envVars:
+      - key: NODE_VERSION
+        value: "22"
+      - key: COINGECKO_API_KEY
+        sync: false

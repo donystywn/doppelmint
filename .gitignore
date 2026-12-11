@@ -1,0 +1,10 @@
+# Secrets — never commit a real CoinGecko key (leaked keys end the entry)
+.env
+.env.*
+!.env.example
+# Private CoinGecko cache and scan state: API responses and machine-readable
+# scan datasets are NOT redistributed. Regenerate locally with your own key.
+cache/
+state/
+node_modules/
+*.log

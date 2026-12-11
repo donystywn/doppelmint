@@ -1,0 +1,154 @@
+[
+ {
+  "brand": "USD Coin",
+  "mint": "EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v",
+  "queries": [
+   "USDC"
+  ],
+  "symbol": "USDC"
+ },
+ {
+  "brand": "Bonk",
+  "mint": "DezXAZ8z7PnrnRJjz3wXBoRgixCa6xjnB7YaB1pPB263",
+  "queries": [
+   "BONK"
+  ],
+  "symbol": "Bonk"
+ },
+ {
+  "brand": "Fartcoin",
+  "mint": "9BB6NFEcjBCtnNLFko2FqVQBq8HHM13kCyYcdQbgpump",
+  "queries": [
+   "FARTCOIN"
+  ],
+  "symbol": "Fartcoin"
+ },
+ {
+  "brand": "Jupiter",
+  "mint": "JUPyiwrYJFskUPiHa7hkeR8VUtAeFoSYbKedZNsDvCN",
+  "queries": [
+   "JUP"
+  ],
+  "symbol": "JUP"
+ },
+ {
+  "brand": "OFFICIAL TRUMP",
+  "mint": "6p6xgHyF7AeE6TZkSmFsko444wqoP15icUSqi2jfGiPN",
+  "queries": [
+   "TRUMP"
+  ],
+  "symbol": "TRUMP"
+ },
+ {
+  "brand": "dogwifhat",
+  "mint": "EKpQGSJtjMFqKZ9KQanSqYXRcF8fBopzLHYxdM65zcjm",
+  "queries": [
+   "dogwifhat"
+  ],
+  "symbol": "$WIF"
+ },
+ {
+  "brand": "Pudgy Penguins",
+  "mint": "2zMMhcVQEXDtdE6vsFS7S7D5oUodfJHE8vd1gnBouauv",
+  "queries": [
+   "PENGU"
+  ],
+  "symbol": "PENGU"
+ },
+ {
+  "brand": "Tether",
+  "mint": "Es9vMFrzaCERmJfrF4H2FYD4KCoNkY11McCe8BenwNYB",
+  "queries": [
+   "USDT"
+  ],
+  "symbol": "USDT"
+ },
+ {
+  "brand": "Popcat",
+  "mint": "7GCihgDB8fe6KNjn2MYtkzZcRjQy3t9GHdC8uHYmW2hr",
+  "queries": [
+   "POPCAT"
+  ],
+  "symbol": "POPCAT"
+ },
+ {
+  "brand": "Moo Deng",
+  "mint": "ED5nyyWEzpPPiWimP8vYm7sD7TD3LAt3Q3gRTWHzPJBY",
+  "queries": [
+   "MOODENG"
+  ],
+  "symbol": "MOODENG"
+ },
+ {
+  "brand": "ai16z",
+  "mint": "HeLp6NuQkmYB4pYWo2zYs22mESHXPQYzXbB8n4V98jwC",
+  "queries": [
+   "AI16Z"
+  ],
+  "symbol": "AI16Z"
+ },
+ {
+  "brand": "Just a chill guy",
+  "mint": "Df6yfrKC8kZE3KNkrHERKzAetSxbrWeniQfyJY4Jpump",
+  "queries": [
+   "CHILLGUY"
+  ],
+  "symbol": "CHILLGUY"
+ },
+ {
+  "brand": "BOOK OF MEME",
+  "mint": "ukHH6c7mMyiWCf1b9pnWe25TSpkDDt3H5pQZgZ74J82",
+  "queries": [
+   "BOME"
+  ],
+  "symbol": "BOME"
+ },
+ {
+  "brand": "cat in a dogs world",
+  "mint": "MEW1gQWJ3nEXg2qgERiKu7FAFj79PHvQVREQUzScPP5",
+  "queries": [
+   "MEW"
+  ],
+  "symbol": "MEW"
+ },
+ {
+  "brand": "Raydium",
+  "mint": "4k3Dyjzvzp8eMZWUXbBCjEvwSkkk59S5iCNLY3QrkX6R",
+  "queries": [
+   "RAYDIUM"
+  ],
+  "symbol": "RAY"
+ },
+ {
+  "brand": "Jito",
+  "mint": "jtojtomepa8beP8AuQc6eXt5FriJwfFMwQx2v2f9mCL",
+  "queries": [
+   "JTO"
+  ],
+  "symbol": "JTO"
+ },
+ {
+  "brand": "Pyth Network",
+  "mint": "HZ1JovNiVvGrGNiiYvEozEVgZ58xaU3RKwX8eACQBCt3",
+  "queries": [
+   "PYTH"
+  ],
+  "symbol": "PYTH"
+ },
+ {
+  "brand": "Render",
+  "mint": "rndrizKT3MK1iimdxRdWabcF7Zg7AR5T4nud4EkHBof",
+  "queries": [
+   "RENDER"
+  ],
+  "symbol": "RENDER"
+ },
+ {
+  "brand": "Melania Meme",
+  "mint": "FUAfBo2jgks6gB4Z4LfZkqSZgzNucisEHqnNebaRxM1P",
+  "queries": [
+   "MELANIA"
+  ],
+  "symbol": "MELANIA"
+ }
+]

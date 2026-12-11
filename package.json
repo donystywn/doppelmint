@@ -1,0 +1,16 @@
+{
+  "name": "doppelmint",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Autonomous impostor-token hunter for Solana, powered by CoinGecko API",
+  "scripts": {
+    "start": "node src/server.mjs",
+    "scan": "node src/cli.mjs scan",
+    "watch": "node src/cli.mjs watch",
+    "test": "node --test tests/*.test.mjs"
+  },
+  "engines": {
+    "node": ">=20"
+  }
+}

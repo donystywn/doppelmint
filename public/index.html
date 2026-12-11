@@ -2,7 +2,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>DoppelMint — who is impersonating your token right now?</title>
 <style>
-/* DoppelMint — looking up. A living four-minute day on one small canvas:
+/* DoppelMint — looking up. A living 80-second day on one small canvas:
    night, sunrise, daytime, sunset, weather by the day. No libraries. */
 :root{--ink:#eaf0ff;--mut:#9fb0cc;--dim:#71829f;--red:#ff4053;--blue:#5ea8ff;--grn:#35e0b0;
  --y:#ffd400;--line:rgba(140,175,230,.22);--card:rgba(8,12,24,.885)}
@@ -211,7 +211,7 @@ and answers with <b>hard evidence, not a vibe score.</b></p>
 canonical Solana token list plus onchain search, token info and holders. Verdicts and scores are computed by
 DoppelMint, not CoinGecko fields. Reported pool reserves and volumes are display data from the venue feed;
 where they are wildly out of line with trader activity, DoppelMint says so instead of repeating them as fact.
-Built for Long Tail, the CoinGecko API × Superteam hackathon. The sky above is painted live on one canvas: a four-minute day, weather and all.</footer>
+Built for Long Tail, the CoinGecko API × Superteam hackathon. The sky above is painted live on one canvas: an 80-second day, weather and all.</footer>
 </div>
 <script>
 const $=s=>document.querySelector(s), esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -336,15 +336,20 @@ $('#mint').addEventListener('keydown',e=>{if(e.key==='Enter')verify($('#mint').v
    it; scroll only slides the layers sideways on top (direct function of
    scrollY, no lerp). A hidden tab stops rendering, and on return the clock
    jumps to the true time, never resumes frozen.
-   Weather changes by day: day 1 clear with meteors, day 2 rain and
-   lightning, day 3 onward a weighted random draw per visit (clear, cloudy,
-   overcast, drizzle, storm, morning fog, snow), never the same three days
-   running, blended smoothly across midnight. Lightning is capped in rate
+   Weather is a chain, never a switch. Each day has one night target
+   (day 1 clear with meteors, day 2 storm, day 3 onward a weighted random
+   draw per visit: clear, cloudy, overcast, drizzle, storm, morning fog,
+   snow — never the same three days running). The day walks to its night
+   step by step: daytime base -> clouds gathering in the afternoon ->
+   thickening at sunset -> drizzle -> rain -> thunderstorm at night ->
+   easing drizzle -> clouds thinning -> clear. Every field is interpolated
+   smoothly between anchors, so the whole change takes ~45 sky-seconds and
+   lightning only ramps in once the clouds are dark and rain is falling. Lightning is capped in rate
    and brightness; reduced-motion turns the whole sky still, with a visible
    "Enable motion" button. The data always wins: dark glass cards and a
    soft scrim behind the column keep every word readable at noon.
    Test hooks: ?phase=night|sunrise|day|sunset  ?day=2  ?weather=storm
-   ?sky-time=90 (seconds into the 240s day)  ?sky-speed=20  ?sky=2400 (px) */
+   ?sky-time=30 (seconds into the 80s day)  ?sky-speed=20  ?sky=2400 (px) */
 (()=>{const cv=document.getElementById('stars'),ctx=cv.getContext('2d'),
  hud=document.getElementById('hud'),hudtxt=document.getElementById('hudtxt'),
  btn=document.getElementById('motionbtn'),
@@ -354,7 +359,7 @@ $('#mint').addEventListener('keydown',e=>{if(e.key==='Enter')verify($('#mint').v
   btn.onclick=()=>{localStorage.setItem('doppelmint-motion','1');location.reload()}}
  const qp=new URLSearchParams(location.search),wrap=(v,m)=>((v%m)+m)%m,
   clamp=(v,a,b)=>Math.max(a,Math.min(b,v)),lerp=(a,b,k)=>a+(b-a)*k;
- /* ---- the clock: real time, opens at night, 240s a day ---- */
+ /* ---- the clock: real time, opens at night, 80s a day, 20s a phase ---- */
  const DAY=80,t0=Date.now(),speed=Math.max(.05,parseFloat(qp.get('sky-speed'))||1);
  const PHASES={night:8,sunrise:28,day:50,daytime:50,sunset:70,sore:70};
  const lockedT=qp.has('sky-time')?wrap(parseFloat(qp.get('sky-time'))||0,DAY)
@@ -365,7 +370,7 @@ $('#mint').addEventListener('keydown',e=>{if(e.key==='Enter')verify($('#mint').v
   return{ct:wrap(s,DAY),day:Math.floor(s/DAY),locked:false}}
  function phaseOf(ct){return ct<20?'NIGHT':ct<40?'SUNRISE':ct<60?'DAYTIME':'SUNSET'}
  function skyClock(ct){ /* 23:30 -> 05:30 -> 09:00 -> 16:00 -> 23:30 */
-  const seg=[[0,23.5],[60,29.5],[120,33],[180,40],[240,47.5]];
+  const seg=[[0,23.5],[20,29.5],[40,33],[60,40],[80,47.5]];
   for(let i=1;i<seg.length;i++)if(ct<=seg[i][0]){
    const h=lerp(seg[i-1][1],seg[i][1],(ct-seg[i-1][0])/(seg[i][0]-seg[i-1][0]))%24;
    return String(Math.floor(h)).padStart(2,'0')+':'+String(Math.floor(h%1*60)).padStart(2,'0')}
@@ -374,17 +379,17 @@ $('#mint').addEventListener('keydown',e=>{if(e.key==='Enter')verify($('#mint').v
     [t, zenith, upper, mid, low, horizon, cloud tint, star visibility] ---- */
  const KF=[
  [0,  '040612','070d22','0b142e','101a36','182440','232e4a',1],
- [40, '050818','0a1228','101a38','182444','24304e','2c3757',.95],
- [62, '0e1836','1d2c52','35456e','5d5a72','8a6a68','454260',.55],
- [78, '22345c','3d4f78','6d6a84','a87a72','d99a6c','7d6878',.16],
- [92, '33507a','55709a','8a8a9c','c49a80','ecb98a','a88780',.03],
- [115,'3b608a','5d7fa2','88a0b4','b4b8b0','d8cdb6','c2bdb4',0],
- [150,'385d86','597da0','7f9cb4','a9b6ba','cac4b2','d2d6da',0],
- [180,'3a5a80','5a7698','8498aa','b0aa9e','d0bda2','c4bcb2',0],
- [202,'2c426c','4c567c','746a82','a87c72','dc9c74','94767a',.05],
- [216,'1c2a52','383a66','5f4a6e','96586a','d67f62','6a5064',.28],
- [230,'0b1430','18224a','282c52','403a5c','5c4660','363254',.72],
- [240,'040612','070d22','0b142e','101a36','182440','232e4a',1]];
+ [13.3,'050818','0a1228','101a38','182444','24304e','2c3757',.95],
+ [20.7,'0e1836','1d2c52','35456e','5d5a72','8a6a68','454260',.55],
+ [26, '22345c','3d4f78','6d6a84','a87a72','d99a6c','7d6878',.16],
+ [30.7,'33507a','55709a','8a8a9c','c49a80','ecb98a','a88780',.03],
+ [38.3,'3b608a','5d7fa2','88a0b4','b4b8b0','d8cdb6','c2bdb4',0],
+ [50, '385d86','597da0','7f9cb4','a9b6ba','cac4b2','d2d6da',0],
+ [60, '3a5a80','5a7698','8498aa','b0aa9e','d0bda2','c4bcb2',0],
+ [67.3,'2c426c','4c567c','746a82','a87c72','dc9c74','94767a',.05],
+ [72, '1c2a52','383a66','5f4a6e','96586a','d67f62','6a5064',.28],
+ [76.7,'0b1430','18224a','282c52','403a5c','5c4660','363254',.72],
+ [80, '040612','070d22','0b142e','101a36','182440','232e4a',1]];
  const hx=s=>[0,2,4].map(i=>parseInt(s.slice(i,i+2),16));
  KF.forEach(k=>{for(let i=1;i<=6;i++)k[i]=hx(k[i])});
  const mixc=(a,b,k)=>a.map((v,i)=>Math.round(lerp(v,b[i],k)));
@@ -407,18 +412,37 @@ $('#mint').addEventListener('keydown',e=>{if(e.key==='Enter')verify($('#mint').v
             ['storm',10],['fog',9],['snow',11]];
  const days=['clear','storm'];let seed=(Math.random()*1e9)|0;
  const srnd=()=>{seed=(seed*1103515245+12345)%2147483648;return seed/2147483648};
- function weatherName(d){if(qp.get('weather')&&WX[qp.get('weather')])return qp.get('weather');
+ function weatherName(d){ /* the night that FOLLOWS day d: day 0 clear, day 1 storm,
+   day 2+ a weighted random draw per visit. ?weather= forces the night target. */
+  if(qp.get('weather')&&WX[qp.get('weather')])return qp.get('weather');
   while(days.length<=d){let pick;
    do{let r=srnd()*100;pick='clear';
     for(const[n,w]of BAG){if((r-=w)<=0){pick=n;break}}}
    while(days.length>=2&&days[days.length-1]===pick&&days[days.length-2]===pick);
    days.push(pick)}
   return days[d]}
- function weatherAt(ct,day,locked){const cur=WX[weatherName(day)];
-  if(locked||day===0||ct>=18||qp.get('weather'))return{...cur,name:weatherName(day)};
-  const prev=WX[weatherName(day-1)],k=ct/18,e=k*k*(3-2*k),o={name:weatherName(day),label:cur.label};
+ /* A day's weather is a chain of anchors, never a switch. Night peak (ct 0)
+    -> easing at sunrise (20) -> daytime base (40) -> clouds gathering in the
+    afternoon (55) -> a pre-night step (70: drizzle before a storm, overcast
+    before snow) -> the night target (80 = next day's ct 0, so the chain is
+    continuous across midnight). Every field is smoothstep-interpolated, so
+    clear -> storm takes ~45 sky-seconds of visible steps and lightning can
+    only ramp in at the end, once clouds are dark and rain is falling. */
+ const EASE={storm:'drizzle',drizzle:'cloudy',snow:'cloudy',overcast:'cloudy',fog:'cloudy',cloudy:'cloudy',clear:'clear'},
+  DAYBASE={storm:'clear',drizzle:'cloudy',snow:'cloudy',overcast:'overcast',fog:'fog',cloudy:'cloudy',clear:'clear'},
+  GATHER={clear:'cloudy',cloudy:'overcast',overcast:'overcast',drizzle:'overcast',storm:'overcast',snow:'overcast',fog:'cloudy'},
+  PRENIGHT={storm:'drizzle',drizzle:'drizzle',overcast:'overcast',snow:'overcast',fog:'cloudy',cloudy:'cloudy',clear:'clear'};
+ function anchors(d){const prev=d>0?weatherName(d-1):'clear',cur=weatherName(d),
+   base=DAYBASE[cur]||'clear',wet=cur==='storm'||cur==='drizzle'||cur==='overcast'||cur==='snow';
+  return[[0,prev],[20,EASE[prev]||'cloudy'],[40,base],
+   [55,wet?(GATHER[base]||'cloudy'):base],[70,wet?(PRENIGHT[cur]||'cloudy'):base],[80,cur]]}
+ function weatherAt(ct,day,locked){const an=anchors(day);
+  let i=1;while(i<an.length-1&&ct>an[i][0])i++;
+  const a=an[i-1],b=an[i],k=clamp((ct-a[0])/(b[0]-a[0]),0,1),e=k*k*(3-2*k),
+   A=WX[a[1]],B=WX[b[1]],o={from:a[1],to:b[1],k:+k.toFixed(3),name:k>=.5?b[1]:a[1]};
+  o.label=WX[o.name].label;
   for(const f of['cover','dark','rain','snow','fog','star','sun','bolt','grey'])
-   o[f]=lerp(prev[f],cur[f],e);
+   o[f]=lerp(A[f],B[f],e);
   return o}
  /* ---- sprites, painted once ---- */
  let W,H,mobile=false,stars=[],dust=[],clouds=[],drops=[],flakes=[],milky=null,moonSpr=null,sample=[];
@@ -551,7 +575,7 @@ $('#mint').addEventListener('keydown',e=>{if(e.key==='Enter')verify($('#mint').v
   ctx.fillStyle=g;ctx.fillRect(0,0,W,H);
   const starA=sk.star*wx.star;
   /* sun: rises left, crosses, sets right; haze first, disc last */
-  const ss=(ct-66)/160,sunUp=ss>0&&ss<1;
+  const ss=(ct-22)/53.3,sunUp=ss>0&&ss<1;
   let sun=null;
   if(sunUp){const elev=Math.sin(Math.PI*ss),
     x=lerp(W*.15,W*.87,ss)-p*.03,y=H*1.03-elev*H*.84,
@@ -591,7 +615,7 @@ $('#mint').addEventListener('keydown',e=>{if(e.key==='Enter')verify($('#mint').v
     gl.addColorStop(0,`rgba(${st.c},${a*.38})`);gl.addColorStop(1,'rgba(0,0,0,0)');
     ctx.fillStyle=gl;ctx.beginPath();ctx.arc(x,y,9,0,6.283);ctx.fill()}}
   /* moon, small and real, up all night, gone by morning */
-  const mm=wrap(ct-208,DAY)/112;let moon=null;
+  const mm=wrap(ct-69.3,DAY)/37.3;let moon=null;
   if(mm<1&&sk.star>.06){const elev=Math.sin(Math.PI*mm),
     x=lerp(W*.84,W*.20,mm)-p*.04,y=H*1.0-elev*H*.80,
     a=clamp(sk.star*1.3,0,1)*(.25+wx.star*.75)*clamp(elev*6,0,1),
@@ -662,7 +686,7 @@ $('#mint').addEventListener('keydown',e=>{if(e.key==='Enter')verify($('#mint').v
     gl.addColorStop(0,`rgba(235,242,255,${.25*wx.snow})`);gl.addColorStop(1,'rgba(235,242,255,0)');
     ctx.fillStyle=gl;ctx.beginPath();ctx.arc(x,y,f.r*3,0,6.283);ctx.fill()}}
   /* fog: low breathing bands, strongest around dawn */
-  const fogA=wx.fog*(wx.name==='fog'?clamp(1.15-Math.abs(ct-95)/95,.35,1):1);
+  const fogA=wx.fog*(wx.name==='fog'?clamp(1.15-Math.abs(ct-31.7)/31.7,.35,1):1);
   if(fogA>.02)for(let i=0;i<5;i++){const y=H*(.58+i*.10)+Math.sin(idle*.07+i*1.7)*10,
     off=wrap(p*(.10+i*.05)+idle*(4+i*3),W*1.4);
    for(let k=-1;k<2;k++){const x=W*.5-off+k*W*1.4,R=W*.62;
@@ -682,14 +706,27 @@ $('#mint').addEventListener('keydown',e=>{if(e.key==='Enter')verify($('#mint').v
   sc.addColorStop(0,'rgba(5,9,20,0)');sc.addColorStop(.16,`rgba(5,9,20,${sa})`);
   sc.addColorStop(.84,`rgba(5,9,20,${sa})`);sc.addColorStop(1,'rgba(5,9,20,0)');
   ctx.fillStyle=sc;ctx.fillRect(0,0,W,H);
-  const phase=phaseOf(ct);
-  if(hudtxt){const txt=`◉ DAY ${day+1} · ${wx.label} · ${phase} ${skyClock(ct)}`;
+  const phase=phaseOf(ct),
+   TRANS={'clear>cloudy':'clouds gathering','cloudy>overcast':'clouds thickening',
+    'overcast>drizzle':'drizzle starting','drizzle>storm':'rain turning to storm',
+    'cloudy>storm':'storm building','clear>overcast':'clouds gathering',
+    'storm>drizzle':'rain easing','drizzle>cloudy':'rain easing','drizzle>clear':'rain easing',
+    'cloudy>clear':'clouds clearing','overcast>cloudy':'clouds thinning',
+    'snow>cloudy':'snow easing','cloudy>snow':'snow starting',
+    'overcast>snow':'snow starting','fog>cloudy':'fog lifting',
+    'cloudy>fog':'fog rolling in','storm>cloudy':'storm passing',
+    'clear>storm':'storm building','overcast>storm':'storm building',
+    'cloudy>drizzle':'drizzle starting','overcast>clear':'clouds clearing'},
+   trans=(wx.from!==wx.to&&wx.k>.03&&wx.k<.97)
+    ?(TRANS[wx.from+'>'+wx.to]||('shifting to '+WX[wx.to].label.toLowerCase())):null;
+  if(hudtxt){const txt=`◉ DAY ${day+1} · ${wx.label} · ${phase} ${skyClock(ct)}${trans?' · '+trans:''}`;
    if(hudtxt.textContent!==txt)hudtxt.textContent=txt;
    hud.style.setProperty('--p',(ct/DAY*100).toFixed(1)+'%')}
   state={version:'sky v4',p,motion,reducedOS,day:day+1,ct:+ct.toFixed(2),
    phase,clock:skyClock(ct),weather:wx.name,label:wx.label,locked,
-   starVisibility:+starA.toFixed(3),clouds:shown,sun,moon,
+   starVisibility:+starA.toFixed(3),clouds:shown,sun,moon,transition:trans,from:wx.from,to:wx.to,blend:+wx.k.toFixed(2),
    rain:+wx.rain.toFixed(2),snow:+wx.snow.toFixed(2),fog:+fogA.toFixed(2),
+    bolt:+wx.bolt.toFixed(2),cover:+wx.cover.toFixed(2),dark:+wx.dark.toFixed(2),
    flash:+flashA.toFixed(3),meteors:meteors.length,stars:starSample,
    cloud:cloudSample,skyStops:stops,scrim:+sa.toFixed(3),
    forecast:[0,1,2,3,4,5,6,7].map(d=>weatherName(d))};
@@ -703,7 +740,7 @@ $('#mint').addEventListener('keydown',e=>{if(e.key==='Enter')verify($('#mint').v
   if(s.starA>.3&&t>nextMeteor){spawnMeteor(t,Math.random()<.5);
    if(Math.random()<.30)setTimeout(()=>spawnMeteor(performance.now(),true),180+Math.random()*420);
    nextMeteor=t+4000+Math.random()*5000}
-  if(s.wx.bolt>.4&&t>nextBolt)strike(t)}
+  if(s.wx.bolt>.4&&s.wx.rain>.5&&s.wx.cover>.8&&t>nextBolt)strike(t,s.wx.bolt)}
  size();addEventListener('resize',()=>{size();if(!motion)draw(0)},{passive:true});
  if(motion){p=progress();requestAnimationFrame(frame)}
  else{p=progress();draw(0)}

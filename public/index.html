@@ -56,7 +56,7 @@ h1 .out{color:transparent;-webkit-text-stroke:2px rgba(220,232,255,.88)}
 /* telescope readout */
 .stats{display:grid;grid-template-columns:repeat(5,1fr);margin:36px 0 22px;
  background:rgba(7,11,24,.82);border:1px solid var(--line);border-radius:18px;overflow:hidden;
- box-shadow:0 24px 60px rgba(0,0,0,.42);backdrop-filter:blur(5px)}
+ box-shadow:0 24px 60px rgba(0,0,0,.42)}
 .stat{padding:21px 18px 17px;border-right:1px solid var(--line);position:relative;min-width:0}
 .stat:last-child{border-right:0}
 .stat:before{content:"";position:absolute;top:0;left:18px;width:22px;height:2px;background:var(--blue)}
@@ -69,7 +69,7 @@ h1 .out{color:transparent;-webkit-text-stroke:2px rgba(220,232,255,.88)}
 .red{color:var(--red)}.amb{color:#ffc53d}.grn{color:var(--grn)}
 /* instrument panels + evidence cards */
 .panel,.card{background:var(--card);border:1px solid var(--line);border-radius:20px;
- box-shadow:0 22px 55px rgba(0,0,0,.40);backdrop-filter:blur(4px)}
+ box-shadow:0 22px 55px rgba(0,0,0,.40)}
 .panel{padding:24px;margin:20px 0;position:relative}
 .panel h2{margin:0 0 6px;font-size:24px;font-weight:900;letter-spacing:-.028em}
 .hint{color:var(--mut);font-size:14px;margin:0 0 16px;text-wrap:pretty}
@@ -320,38 +320,42 @@ async function verify(m){
 (()=>{const cv=document.getElementById('stars'),ctx=cv.getContext('2d'),
  reduced=matchMedia('(prefers-reduced-motion: reduce)').matches,
  hud=document.getElementById('hud');
- /* keyframes per body: [scroll, centre x vw, centre y vh, scale, opacity, deg]
-    w = px at scale 1. Scale is interpolated exponentially, the way a real
-    approach feels: slow and far for ages, then suddenly enormous. */
- const B={
-  moon:{w:132,k:[[0,5,30,1.25,1,0],[.055,0,18,2.5,1,-4],[.11,-16,2,3.6,0,-8],
-        [.9,72,10,.42,0,0],[1,70,14,.62,1,2]]},
-  jupiter:{w:286,k:[[0,83,32,1.12,1,0],[.09,87,36,2.05,1,2],[.17,97,24,3.05,1,4],
-        [.24,124,-2,3.9,0,7],[1,124,-2,3.9,0,7]]},
-  neptune:{w:92,k:[[0,40,8,.6,.95,0],[.16,33,5,.95,1,3],[.27,20,-6,1.5,0,6],
-        [.58,46,-8,.5,0,0],[.72,42,6,.75,.9,-3],[.84,34,-6,1.2,0,-6],[1,34,-6,1.2,0,-6]]},
-  saturn:{w:348,k:[[0,18,104,.34,0,-2],[.14,15,92,.55,1,-2],[.26,10,76,1.05,1,-1],
-        [.38,5,58,1.95,1,0],[.47,-2,40,2.7,1,2],[.56,-30,14,3.3,0,4],[1,-30,14,3.3,0,4]]},
-  mars:{w:148,k:[[0,88,110,.3,0,0],[.4,89,98,.42,0,0],[.5,90,84,.95,1,4],
-        [.61,93,60,2.5,1,8],[.7,114,28,3.4,0,12],[1,114,28,3.4,0,12]]},
-  venus:{w:104,k:[[0,10,112,.3,0,0],[.56,11,100,.45,0,0],[.67,7,80,1.15,1,-4],
-        [.78,3,54,2.3,1,-7],[.87,-16,24,2.9,0,-10],[1,-16,24,2.9,0,-10]]},
-  earth:{w:208,k:[[0,84,112,.26,0,0],[.68,83,104,.36,0,0],[.79,86,88,.85,1,-3],
-        [.9,88,68,1.85,1,-5],[1,90,54,2.6,1,-6]]}};
+ /* The flight is measured in SCROLL PIXELS, never page fraction: a 17,000px
+    evidence list must not stretch one approach over 3,000px until it looks
+    parked (the live bug: 600px of scroll moved Jupiter 1.7px). Every leg is
+    the same clear, repeating move, all the way down the page:
+      ZOOM IN  1,000px - one planet grows from far to huge at the edge,
+                         stars spread out from the centre and stream past
+      SLIDE      700px - the camera pans sideways to the next planet: the
+                         close planet exits one side, the next enters the
+                         other, every star layer slides with it (near fast,
+                         far slow), then the zoom starts again.
+    Stations alternate right/left and the sequence loops, so there is no
+    dead zone at the top, in the middle, after a filter, or when the scan
+    lands late and the page suddenly grows. w=px at scale 1, c=close scale. */
+ const B={moon:{w:132,c:3.1},jupiter:{w:286,c:2.35},neptune:{w:92,c:4.4},
+  saturn:{w:348,c:1.95},mars:{w:148,c:3.3},earth:{w:208,c:2.7},venus:{w:104,c:4.0}};
+ const SEQ=['jupiter','saturn','mars','venus','earth','neptune','moon'];
+ const ZOOM=1000,SLIDE=700,LEG=ZOOM+SLIDE;
  const els=[...document.querySelectorAll('.body')].map(e=>
-   ({e,tag:e.querySelector('.tag'),...B[e.dataset.b]}));
- const LEGS=[[0,'IN ORBIT · JUPITER'],[.07,'APPROACH · JUPITER'],[.19,'FLYBY · JUPITER'],
-  [.25,'DEEP SPACE TRANSIT'],[.31,'APPROACH · SATURN'],[.43,'FLYBY · SATURN'],
-  [.52,'DEEP SPACE TRANSIT'],[.56,'APPROACH · MARS'],[.65,'FLYBY · MARS'],
-  [.71,'APPROACH · VENUS'],[.81,'DEEP SPACE TRANSIT'],[.85,'APPROACH · EARTH'],
-  [.96,'HOME · EARTH + MOON']];
- function at(k,p){let i=0;while(i<k.length-2&&p>k[i+1][0])i++;
-  const a=k[i],b=k[i+1],span=Math.max(1e-6,b[0]-a[0]);
-  let t=Math.min(1,Math.max(0,(p-a[0])/span));
-  t=t*.35+(t*t*(3-2*t))*.65;                       /* mostly eased, never parked */
-  const L=(u,v)=>u+(v-u)*t;
-  return[0,L(a[1],b[1]),L(a[2],b[2]),
-         Math.exp(L(Math.log(a[3]),Math.log(b[3]))),L(a[4],b[4]),L(a[5],b[5])]}
+   ({e,tag:e.querySelector('.tag'),name:e.dataset.b,...B[e.dataset.b]}));
+ const byName=Object.fromEntries(els.map(b=>[b.name,b]));
+ const ease=t=>t*t*(3-2*t), mix=(a,b,t)=>a+(b-a)*t;
+ /* camera for a scroll position (px): which leg, zoom 0..1, pan 0..1 */
+ function camera(px){
+  const leg=Math.max(0,Math.floor(px/LEG)), local=Math.max(0,px-leg*LEG);
+  const cur=SEQ[leg%SEQ.length], nxt=SEQ[(leg+1)%SEQ.length];
+  const side=leg%2? -1:1;                    /* +1 station right, -1 left */
+  if(local<ZOOM){const u=local/ZOOM;
+   return {leg,cur,nxt,side,phase:'zoom',u,zoom:u,pan:side>0?0:1}}
+  const u=Math.min(1,(local-ZOOM)/SLIDE);
+  return {leg,cur,nxt,side,phase:'slide',u,zoom:1-u*.85,
+          pan:side>0?ease(u):1-ease(u)}}
+ /* where a station planet sits: d=0 far .. 1 close, on its own side */
+ function station(b,side,d){
+  const e=d; /* linear on purpose: motion must be felt from the first notch */
+  return {x:50+side*mix(32,42,e), y:mix(34,47,e),
+          s:b.c*mix(.34,1,Math.pow(e,.82)), o:1, rot:side*mix(-3,4,e)}}
  let W,H,stars=[],dust=[],mobile=false,milky=null;
  function makeMilky(){ /* pre-rendered once: a real band, not a gradient smear */
   const c=document.createElement('canvas');c.width=1100;c.height=420;
@@ -382,49 +386,68 @@ async function verify(m){
   dust=[];for(let i=0;i<(mobile?26:48);i++)dust.push({x:rnd(),y:rnd(),
     r:1+rnd()*2.6,a:.05+rnd()*.20,s:.7+rnd()*1.1});
   els.forEach(b=>b.e.style.width=(b.w*(mobile?.66:1))+'px')}
- let target=0,p=0,lastP=0,vel=0,last=0,meteors=[],nextMeteor=performance.now()+2600,near=0;
+ let target=0,p=0,lastP=0,vel=0,last=0,meteors=[],nextMeteor=performance.now()+2600,near=0,cam=camera(0),starSample=[];
  const qp=new URLSearchParams(location.search);
- const fixed=qp.has('sky')?Math.min(1,Math.max(0,parseFloat(qp.get('sky'))||0)):null;
- function progress(){if(fixed!==null)return fixed;
-  const m=document.documentElement.scrollHeight-innerHeight;
-  return m>0?Math.min(1,Math.max(0,scrollY/m)):0}
+ const fixed=qp.has('sky')?Math.max(0,parseFloat(qp.get('sky'))||0):null;
+ function progress(){ /* scroll pixels; ?sky=0.42 = page fraction, ?sky=2400 = px */
+  if(fixed!==null)return fixed<=1?fixed*Math.max(0,document.documentElement.scrollHeight-innerHeight):fixed;
+  return Math.max(0,scrollY)}
  function spawnMeteor(t,boost){const a=2.68+(Math.random()-.5)*.10; /* one consistent radiant */
   meteors.push({t,x:W*(.38+Math.random()*.72),y:H*(-.06+Math.random()*.40),
    vx:Math.cos(a),vy:-Math.sin(a)*-.52,sp:(760+Math.random()*460)*(mobile?.7:1),
    life:950+Math.random()*550,tail:170+Math.random()*160,boost:boost?1:.78+Math.random()*.3})}
  window.__doppelmintSky={meteor:()=>spawnMeteor(performance.now(),true),
-  state:()=>({p,near,meteors:meteors.length})};
+  state:()=>({p,near,meteors:meteors.length,leg:cam.leg,phase:cam.phase,u:cam.u,planet:cam.cur,next:cam.nxt,zoom:cam.zoom,pan:cam.pan,stars:starSample})};
  function draw(t){
-  ctx.clearRect(0,0,W,H);const amp=mobile?.7:1;
-  /* Milky Way: farthest of all, barely moves, tilts as the flight goes on */
-  ctx.save();ctx.translate(W*.5,H*(.30-p*.16));ctx.rotate(-.34+p*.13);
-  ctx.globalAlpha=.92;const mw=W*(1.25+p*.22);
+  ctx.clearRect(0,0,W,H);const amp=mobile?.78:1;
+  cam=camera(reduced?0:p);
+  const wrap=(v,m)=>((v%m)+m)%m;
+  /* Milky Way: farthest layer, pans and grows a little with the camera */
+  ctx.save();ctx.translate(W*(.5+(cam.pan-.5)*.16),H*(.32-cam.zoom*.05));
+  ctx.rotate(-.34+cam.pan*.07);
+  ctx.globalAlpha=.92;const mw=W*(1.22+cam.zoom*.30);
   ctx.drawImage(milky,-mw/2,-mw*420/1100/2,mw,mw*420/1100);ctx.restore();ctx.globalAlpha=1;
-  const streak=Math.min(1,Math.abs(vel)*260)*amp,dir=vel<0?-1:1;
-  for(const st of stars){const zoom=1+p*[.38,1.0,2.3][st.l]*amp,
-    x=W/2+(st.x-.5)*W*zoom,
-    y=(((st.y-p*[.16,.52,1.35][st.l]*amp)%1)+1)%1*(H+30)-15;
-   if(x<-50||x>W+50)continue;
-   const a=st.a*(reduced?1:.80+.20*Math.sin(t/850*st.ts+st.tw)),r=st.r*(1+p*st.l*.30);
-   const len=streak*[2,11,30][st.l];
-   if(len>2.5){const dx=(x-W/2)/W,dy=.9+Math.abs(y-H/2)/H*.5,m=Math.hypot(dx,dy);
-    const g=ctx.createLinearGradient(x,y,x-dx/m*len*dir,y+dy/m*len*dir);
+  const streak=Math.min(1,Math.abs(vel)/900)*amp,dir=vel<0?-1:1;
+  /* Stars obey the camera, three layers, always moving with scroll:
+     zoom spreads them from the centre, the slide pans them sideways
+     (far .20W / mid .48W / near .95W), and scroll itself streams them
+     past (near 24px per 100px scrolled). Never a static twinkle. */
+  starSample=[];
+  for(const st of stars){
+   const panPx=(cam.pan-.5)*[.20,.48,.95][st.l]*W*amp;
+   let x=wrap(st.x*W+panPx,W+80)-40;
+   const spread=1+cam.zoom*[.10,.28,.62][st.l]*amp;
+   x=W/2+(x-W/2)*spread;
+   const y=wrap(st.y*(H+40)-p*[.035,.10,.24][st.l]*amp-(cam.zoom-0)*0,H+40)-20;
+   const yy=H/2+(y-H/2)*(1+cam.zoom*[.05,.14,.30][st.l]*amp);
+   if(starSample[st.l]===undefined&&st.x>.3&&st.x<.7)
+     starSample[st.l]={layer:st.l,x:Math.round(x*10)/10,y:Math.round(yy*10)/10};
+   if(x<-60||x>W+60||yy<-60||yy>H+60)continue;
+   const a=st.a*(reduced?1:.80+.20*Math.sin(t/850*st.ts+st.tw)),
+         r=st.r*(1+cam.zoom*st.l*.35);
+   const len=streak*[2,12,34][st.l];
+   if(len>2.5){const slide=cam.phase==='slide'?1:0,
+     dx=slide*(cam.side>0?1:-1)+(1-slide)*(x-W/2)/W, dy=(1-slide)*.9,
+     m=Math.hypot(dx,dy)||1;
+    const g=ctx.createLinearGradient(x,yy,x-dx/m*len*dir,yy+dy/m*len*dir);
     g.addColorStop(0,`rgba(${st.c},${a})`);g.addColorStop(1,`rgba(${st.c},0)`);
     ctx.strokeStyle=g;ctx.lineWidth=Math.max(.7,r*.85);ctx.beginPath();
-    ctx.moveTo(x,y);ctx.lineTo(x-dx/m*len*dir,y+dy/m*len*dir);ctx.stroke()}
-   ctx.beginPath();ctx.arc(x,y,r,0,6.283);ctx.fillStyle=`rgba(${st.c},${a})`;ctx.fill();
-   if(st.l===2&&st.r>1.25){const gl=ctx.createRadialGradient(x,y,0,x,y,9);
+    ctx.moveTo(x,yy);ctx.lineTo(x-dx/m*len*dir,yy+dy/m*len*dir);ctx.stroke()}
+   ctx.beginPath();ctx.arc(x,yy,r,0,6.283);ctx.fillStyle=`rgba(${st.c},${a})`;ctx.fill();
+   if(st.l===2&&st.r>1.25){const gl=ctx.createRadialGradient(x,yy,0,x,yy,9);
     gl.addColorStop(0,`rgba(${st.c},${a*.4})`);gl.addColorStop(1,'rgba(0,0,0,0)');
-    ctx.fillStyle=gl;ctx.beginPath();ctx.arc(x,y,9,0,6.283);ctx.fill();
+    ctx.fillStyle=gl;ctx.beginPath();ctx.arc(x,yy,9,0,6.283);ctx.fill();
     ctx.strokeStyle=`rgba(${st.c},${a*.30})`;ctx.lineWidth=1;ctx.beginPath();
-    ctx.moveTo(x-7,y);ctx.lineTo(x+7,y);ctx.moveTo(x,y-7);ctx.lineTo(x,y+7);ctx.stroke()}}
-  /* near dust: out-of-focus grains rushing past the camera */
-  for(const d of dust){const y=(((d.y-p*3.4*d.s*amp)%1)+1)%1*(H+60)-30,
-    x=W/2+(d.x-.5)*W*(1+p*.9*amp);
-   if(x<-30||x>W+30)continue;
-   const len=streak*54*d.s;
+    ctx.moveTo(x-7,yy);ctx.lineTo(x+7,yy);ctx.moveTo(x,yy-7);ctx.lineTo(x,yy+7);ctx.stroke()}}
+  /* near dust: out-of-focus grains rushing past, panning hardest of all */
+  for(const d of dust){
+   const y=wrap(d.y*(H+60)-p*.52*d.s*amp,H+60)-30;
+   const x=wrap(d.x*W+(cam.pan-.5)*1.25*W*amp,W+80)-40;
+   const len=streak*60*d.s;
    if(len>4){ctx.strokeStyle=`rgba(205,222,255,${d.a})`;ctx.lineWidth=d.r*.7;
-    ctx.beginPath();ctx.moveTo(x,y);ctx.lineTo(x,y+len*dir);ctx.stroke()}
+    ctx.beginPath();ctx.moveTo(x,y);
+    ctx.lineTo(cam.phase==='slide'?x-len*(cam.side>0?1:-1)*dir:x,
+               cam.phase==='slide'?y:y+len*dir);ctx.stroke()}
    const g=ctx.createRadialGradient(x,y,0,x,y,d.r*2.6);
    g.addColorStop(0,`rgba(215,230,255,${d.a})`);g.addColorStop(1,'rgba(0,0,0,0)');
    ctx.fillStyle=g;ctx.beginPath();ctx.arc(x,y,d.r*2.6,0,6.283);ctx.fill()}
@@ -444,23 +467,49 @@ async function verify(m){
    hg.addColorStop(1,'rgba(0,0,0,0)');ctx.fillStyle=hg;
    ctx.beginPath();ctx.arc(x,y,11,0,6.283);ctx.fill()}
   near=0;
-  for(const b of els){const[,x0,y0,s0,o,rot]=at(b.k,p),
-    sc=mobile?1+(s0-1)*.82:s0,
-    x=x0/100*W,y=y0/100*H+(reduced?0:Math.sin(t/5200+b.w)*4);
-   near=Math.max(near,sc*o);
-   b.e.style.opacity=o.toFixed(3);
-   b.e.style.visibility=o<.01?'hidden':'visible';
-   b.e.style.setProperty('--g',Math.min(1,Math.max(0,(sc-.65)/1.7)).toFixed(3));
-   b.e.style.transform=`translate3d(${x}px,${y}px,0) translate(-50%,-50%) scale(${sc}) rotate(${rot}deg)`;
+  /* planets: zoom in close, slide sideways to the next, repeat */
+  const place={};
+  if(cam.phase==='zoom'){
+   place[cam.cur]=station(byName[cam.cur],cam.side,cam.u);
+   /* the next world is already a small dot on the far side, growing */
+   const nb=byName[cam.nxt],ns=station(nb,-cam.side,0);
+   place[cam.nxt]={...ns,x:50-cam.side*46,y:22,s:nb.c*mix(.10,.17,cam.u),
+                   o:mix(.55,.95,cam.u)};
+  }else{
+   const e=ease(cam.u),cb=byName[cam.cur],nb=byName[cam.nxt];
+   const from=station(cb,cam.side,1),to=station(nb,-cam.side,0);
+   /* camera pans: close planet exits its side, next enters the other,
+      both travelling the same way across the sky */
+   place[cam.cur]={x:mix(from.x,50+cam.side*80,e),y:mix(from.y,40,e),
+     s:cb.c*mix(1,.62,e),o:cam.u>.82?1-(cam.u-.82)/.18:1,rot:from.rot+cam.side*3*e};
+   place[cam.nxt]={x:mix(50-cam.side*46,to.x,e),y:mix(22,to.y,e),
+     s:nb.c*mix(.17,.34,e),o:1,rot:to.rot};
+  }
+  for(const b of els){const q=place[b.name];
+   if(!q){b.e.style.opacity='0';b.e.style.visibility='hidden';continue}
+   const sc=q.s*(mobile?.82:1),x=q.x/100*W,
+     y=q.y/100*H+(reduced?0:Math.sin(t/5200+b.w)*3);
+   near=Math.max(near,(q.s/b.c)*q.o*2);
+   b.e.style.opacity=q.o.toFixed(3);
+   b.e.style.visibility=q.o<.01?'hidden':'visible';
+   b.e.style.setProperty('--g',Math.min(1,q.s/b.c).toFixed(3));
+   b.e.style.transform=`translate3d(${x}px,${y}px,0) translate(-50%,-50%) scale(${sc}) rotate(${q.rot}deg)`;
    if(b.tag)b.tag.style.transform=`translateX(-50%) scale(${1/sc})`}
-  if(hud){let leg=LEGS[0][1];for(const[atP,name]of LEGS)if(p>=atP)leg=name;
+  if(hud){const leg=cam.phase==='zoom'
+     ?`ZOOM IN · ${cam.cur.toUpperCase()}`
+     :`SLIDE · ${cam.cur.toUpperCase()} → ${cam.nxt.toUpperCase()}`;
    const txt='◉ '+leg;if(hud.textContent!==txt)hud.textContent=txt;
-   hud.style.setProperty('--p',(p*100).toFixed(1)+'%')}}
+   const m=Math.max(1,document.documentElement.scrollHeight-innerHeight);
+   hud.style.setProperty('--p',(Math.min(1,p/m)*100).toFixed(1)+'%')}}
  function frame(t){requestAnimationFrame(frame);
-  if(document.hidden||t-last<32)return;last=t;
-  target=progress();p+=(target-p)*.085;if(Math.abs(target-p)<.0002)p=target;
-  vel=vel*.72+(p-lastP)*.28;lastP=p;
-  if(t>nextMeteor){const transit=near<1.35;          /* dark stretches get more sky */
+  if(document.hidden||t-last<30)return; /* ~30fps sky, scroll stays free */
+  const dt=Math.min(100,Math.max(1,t-(last||t)));last=t;
+  target=progress();
+  /* ~90ms time constant: the sky answers the wheel immediately and
+     settles fast, instead of lagging seconds behind the scroll */
+  p+=(target-p)*(1-Math.exp(-dt/90));if(Math.abs(target-p)<.05)p=target;
+  vel=vel*.80+((p-lastP)/dt*1000)*.20;lastP=p;
+  if(t>nextMeteor){const transit=cam.phase==='slide';
    spawnMeteor(t,transit);
    if(Math.random()<.30)setTimeout(()=>spawnMeteor(performance.now(),transit),180+Math.random()*420);
    nextMeteor=t+(transit?2800+Math.random()*3200:5200+Math.random()*5200)}
@@ -477,7 +526,9 @@ async function verify(m){
 (()=>{if(matchMedia('(prefers-reduced-motion: reduce)').matches)return;
  document.body.classList.add('motion');
  const io=new IntersectionObserver(es=>{let i=0;
-  for(const e of es){if(!e.isIntersecting)continue;
+  for(const e of es){if(!e.isIntersecting){
+     if(e.boundingClientRect.bottom<0){e.target.classList.add('in');io.unobserve(e.target)}
+     continue}
    e.target.style.transitionDelay=Math.min(240,(i++)*55)+'ms';
    e.target.classList.add('in');io.unobserve(e.target);
    setTimeout(()=>e.target.style.transitionDelay='',900)}},
@@ -507,6 +558,9 @@ async function verify(m){
  function onScroll(){if(ticking)return;ticking=true;requestAnimationFrame(()=>{ticking=false;
   const y=scrollY;
   bar.classList.toggle('condensed',y>46);
+  /* fast jumps can skip the observer entirely: nothing above stays ghosted */
+  document.querySelectorAll('.rv:not(.in)').forEach(e=>{
+   if(e.getBoundingClientRect().bottom<0)e.classList.add('in')});
   if(hero&&y<1100){const k=Math.min(1,y/760);
    hero.style.transform=`translateY(${y*.20}px) scale(${1-k*.045})`;
    hero.style.opacity=(1-k*.82).toFixed(3)}
